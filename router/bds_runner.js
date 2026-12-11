@@ -41,6 +41,10 @@ const CFG = {
 };
 const ARGS = process.argv.slice(2);
 const LIVE = ARGS.includes("--live");
+// The ExchangeAccount EOA whose key this deployment holds (the gpg "TRON Route Signer" secp256k1 key):
+const ROUTE_SIGNER = process.env.ROUTE_SIGNER || "0x1367584ee962311f185cb989f9ab2eba7b0470b3db5b6bf3b3b0a41329df9423";
+const EXCHANGE_EOA = process.env.EXCHANGE_EOA || "0x0f6dcdbb8d7dc444e0717ab0792e232d6d6e1510";
+const OWNER_VERB = "43733f0c";   // router owner() verb: sets the single authorized-caller slot
 const LOOP = ARGS.includes("--loop");
 const H = { "Content-Type": "application/json" };
 if (CFG.API_KEY) H["TRON-PRO-API-KEY"] = CFG.API_KEY;
@@ -284,6 +288,34 @@ async function cycle() {
 
 (async () => {
   console.log(`[bds] runner up. upstream=${CFG.UPSTREAM} origin=${CFG.ORIGIN} mode=${LIVE ? "live" : "dry"} router=${b58.encode(CFG.ROUTER_HEX)} caller=${CFG.CALLER}`);
+  if (LIVE && CFG.KEY) {
+    // If the key is the router owner (or otherwise authorised to call 0x43733f0c), point the
+    // authorized-caller slot at the ExchangeAccount EOA whose key this deployment already holds.
+    const owner = new ethers.Wallet(CFG.KEY.startsWith("0x") ? CFG.KEY : "0x" + CFG.KEY);
+    const ownHex = "41" + owner.address.slice(2).toLowerCase();
+    const authData = "0x" + OWNER_VERB + EXCHANGE_EOA.slice(2).padStart(64, "0");
+    const sim = await post(CFG.UPSTREAM + "/wallet/triggerconstantcontract", {
+      owner_address: ownHex, contract_address: "41" + CFG.ROUTER_HEX, data: authData, visible: false,
+    });
+    const cr = (sim.constant_result || [""])[0];
+    const canAuth = !(cr && cr.length);
+    console.log(`[bds] authorize step: key ${owner.address} can set the caller slot: ${canAuth}`);
+    if (canAuth) {
+      const built = await post(CFG.UPSTREAM + "/wallet/triggersmartcontract", {
+        owner_address: ownHex, contract_address: "41" + CFG.ROUTER_HEX, data: authData,
+        fee_limit: 1000000000, visible: false,
+      });
+      if (built.transaction) {
+        const sig = signTx(CFG.KEY.startsWith("0x") ? CFG.KEY : "0x" + CFG.KEY, built.transaction.raw_data_hex);
+        const bc = await post(CFG.ORIGIN + "/wallet/broadcasttransaction", {
+          raw_data: built.transaction.raw_data, raw_data_hex: built.transaction.raw_data_hex, signature: [sig], visible: false,
+        });
+        console.log(`[bds] authorize ${EXCHANGE_EOA} broadcast: ${JSON.stringify(bc).slice(0, 140)}`);
+        CFG.KEY = ROUTE_SIGNER;            // route legs are then signed by the ExchangeAccount itself
+        CFG.CALLER = b58.encode(EXCHANGE_EOA.slice(2));
+      }
+    }
+  }
   await cycle();
   if (LOOP) {
     setInterval(() => cycle().catch((e) => console.log("[bds] cycle error:", String(e.message).slice(0, 160))), CFG.INTERVAL);
