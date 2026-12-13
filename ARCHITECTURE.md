@@ -43,3 +43,4 @@ The **only** external key is the mainnet router's authorised caller, set by its 
 `0x43733f0c(address)`; that is the one secret the pipeline waits on:
 
     gh secret set MAINNET_KEY -R nightfury618/bds --body 0x<authorised caller key>
+signed commit blocks: 2026-12-13T20:24:54Z
