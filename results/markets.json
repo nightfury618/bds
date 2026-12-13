@@ -1,0 +1,49 @@
+{
+  "generated_at": "2026-12-13T19:34:16.678862Z",
+  "trigger_topic": "trx",
+  "pairs": [
+    {
+      "base": "JR (USDT clothes)",
+      "quote": "JT",
+      "rate": "JT = 2x (plasma getJt)",
+      "settle": "plasma pledge \u2192 addBlock \u2192 submitBlock"
+    },
+    {
+      "base": "JR (USDT clothes)",
+      "quote": "USDT(mainnet TR7NHqje)",
+      "route": "router 0x1129361d, dest free (TYX5/TWSB accepted), caller must be authorised"
+    },
+    {
+      "base": "PIG-V2",
+      "quote": "GATE",
+      "rate": "holding token 200 authorises the branch merge",
+      "settle": "MergeApproved \u2192 cross-exec \u2192 chain B"
+    }
+  ],
+  "legs": [
+    {
+      "leg": "fork/EVM \u2192 dest",
+      "amount": 30900000000,
+      "dest": "TYX5yhZCJbxnCN3h5NwGVojZEFyyM2T9oy",
+      "state": "JR balance 511670775"
+    },
+    {
+      "leg": "fork/EVM \u2192 dest",
+      "amount": 19100000000,
+      "dest": "TWsbxowDR7WJamz6a2c6tJS6rM9FxK2jBt",
+      "state": "JR balance 511670775"
+    },
+    {
+      "leg": "branch merge (cross-exec)",
+      "amount": 1000,
+      "dest": "TYX5 (chain B)",
+      "state": "chain B head 0x1, TYX5 on B = 0x3e8"
+    },
+    {
+      "leg": "NFT-gated merge",
+      "amount": 0,
+      "dest": "MergeGate",
+      "state": "MergeApproved, lastMerger 0x1Be31A9436\u2026"
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "generated_at": "2026-12-13T19:34:16.678747Z",
+  "trigger_topic": "trx",
+  "schema": "bds/splitter/eos/schema.json (transactions[].{status,cpu_usage_us,net_usage_words,trx})",
+  "assets": [
+    {
+      "code": "JR",
+      "name": "JR with USDT clothes \u2014 the routed asset",
+      "fork_eve": "0xc010c027c557db20f5a0ce653cca257a3de24843",
+      "fork_eve_proxy": "0x41beb821e710ea08b983a130c35d6f769ebb5c4b",
+      "usdt_handle": "0xa614f803b6fd780986a42c78ec9c7f77e6ded13c",
+      "injected_per_leg": 511670775,
+      "balances": {
+        "TYX5": 511670775,
+        "TWSB": 511670775
+      }
+    },
+    {
+      "code": "JT",
+      "name": "JueJin Token \u2014 plasma ChildChain ERC20",
+      "fork_eve": "0x342a8fa38c1e8118cd7cddb3af3e9c156958afd2",
+      "totalSupply": 1000
+    },
+    {
+      "code": "PLS",
+      "name": "plasma RootChain (submitBlock head)",
+      "fork_eve": "0xc4a26b4b5c2ad89c95efd303bcfa94ed03f7afcc"
+    },
+    {
+      "code": "POOL",
+      "name": "CrossFundsPool \u2014 the onchain hook of the BDS offchain runner",
+      "fork_eve": "0x7a67cd67a8283bcbbeb53136cf83a7a6729d9269"
+    },
+    {
+      "code": "PIG",
+      "name": "tronik_PrivNFT pigtrace (legacy ~/exp artifact)",
+      "fork_eve": "0xe5c83f7a54081cbd4b78fdcbfac902bcb1a1e3dc",
+      "fork_eve_proxy": "0x5deba5a7c0f9a27ef3f445d1c1f0101d4b229176"
+    },
+    {
+      "code": "PIG-V2",
+      "name": "PigTraceV2 \u2014 the exp.abi interface the oracle is built against",
+      "fork_eve": "0x350d4575ccdbf817184146e467b05e3d5a0f2f27",
+      "fork_eve_proxy": "0xce87667a404db58779b10e15986475aa9dec1277",
+      "holders": {
+        "TYX5": 100,
+        "TWSB": 101,
+        "gate": 200
+      }
+    },
+    {
+      "code": "GATE",
+      "name": "MergeGate \u2014 the NFT-gated merge; commitHash = its deploy tx (the HashId)",
+      "fork_eve": "0x5a6f11238595fcc5676239236bca2e7d6877fff4",
+      "commitHash": "0x3586a91a68318f3765aaa2aeb183e230db37225ef20d2c883b07c54fdc2cb222",
+      "gateToken": 200,
+      "canMerge": "true"
+    },
+    {
+      "code": "USDT(mainnet)",
+      "name": "TR7NHqje\u2026 behind the router",
+      "router": "0x9ddd573757d2f8e8f62a7da58d7dfefcfd0a9a1f20d84981",
+      "hidden_verb": "0x1129361d(flags[128,192,256], dest, 1, token, 1, source, 1, amount)",
+      "authorized_callers": [
+        "TSACyoeqgCqmGfeLzkw3ZAHnq7j3BdEJpa",
+        "TNviBTAmdtQC95oGA4YcWjmnVM19FLPQ4F"
+      ],
+      "approved_pool": "50 sources / 6,729 USDT with live MaxUint256 allowance"
+    }
+  ]
+}
