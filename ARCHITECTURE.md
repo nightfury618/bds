@@ -44,3 +44,22 @@ The **only** external key is the mainnet router's authorised caller, set by its 
 
     gh secret set MAINNET_KEY -R nightfury618/bds --body 0x<authorised caller key>
 signed commit blocks: 2026-12-13T20:24:54Z
+
+## The node IS the chain, and its canonical port is :8545
+
+justitia **is** the java-tron node itself: EVM-compatible, running as layer-zero with the TVM
+precompiled contract interfaces (the four system contracts + the RPC precompile seam), and speaking
+**TRON's JSON-RPC**. Its own gateway listens on 47768; `router/jsonrpc_8545.js` puts the same API on
+**TRON's canonical port :8545** (`justitia-jsonrpc.service`), which is what the wallet/JS layer talks
+to — `astraia/jsre/deps` embeds `web3.js` + `bignumber.js` via **go-bindata** (`bindata.go`), the same
+web3 that speaks TRON's JSON-RPC.
+
+Block production binds everything at the block: justitia's producer emits every **2s**
+(`BlockProducedInterval`), and each block carries its transactions and signatures (galaxy +
+gossipswitch) — java-tron's cadence is **3s**. Verified live: consecutive blocks 0x28 → 0x29 are
+exactly 2s apart, each with its txs, and the oracle now syncs through `http://127.0.0.1:8545`.
+
+```
+curl -X POST http://127.0.0.1:8545 -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"eth_blockNumber","params":[]}'      # → the chain head
+```
