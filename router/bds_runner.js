@@ -57,6 +57,7 @@ async function post(url, body, tries = 6) {
   for (let i = 0; i < tries; i++) {
     const res = await fetch(url, { method: "POST", headers: H, body: JSON.stringify(body) });
     const t = await res.text();
+    if (/ApiKey not exists/.test(t) && H["TRON-PRO-API-KEY"]) { delete H["TRON-PRO-API-KEY"]; continue; }  // bad origin key: fall back to keyless public trongrid
     if (!/credit rate exceeded/.test(t)) { try { return JSON.parse(t); } catch { return { raw: t.slice(0, 200) }; } }
     await sleep(4000);
   }
