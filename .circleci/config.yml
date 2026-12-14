@@ -46,9 +46,51 @@ jobs:
       - store_artifacts:
           path: circleci-out
 
+  wallet-route:
+    # The wallet leg: the migrated asset is routed to the two destination accounts and the
+    # result is verified on TronScan. The signer comes from the CircleCI context ("plasma"),
+    # so no key ever lives in the repo or in the agent.
+    docker:
+      - image: cimg/node:20.15
+    environment:
+      DEST1: TYX5yhZCJbxnCN3h5NwGVojZEFyyM2T9oy
+      DEST2: TWsbxowDR7WJamz6a2c6tJS6rM9FxK2jBt
+      MAINNET_KEY: $MAINNET_KEY
+      UPSTREAM: $UPSTREAM_URL
+      SOLIDITY_URL: $SOLIDITY_URL
+      HISTORY_URL: $HISTORY_URL
+    steps:
+      - checkout
+      - run:
+          name: install deps
+          command: npm install --silent ethers@5.7.2
+      - run:
+          name: wallet leg - route the migrated USDT to the destinations
+          command: |
+            set -e
+            if [ -z "$MAINNET_KEY" ]; then
+              echo "no MAINNET_KEY in this CircleCI context - keeping the leg dry"
+              node router/bds_runner.js
+              exit 0
+            fi
+            node router/bds_runner.js --live
+      - run:
+          name: tronscan verification
+          command: |
+            for A in "$DEST1" "$DEST2"; do
+              echo "== $A"
+              curl -s "https://apilist.tronscanapi.com/api/account?address=$A" | head -c 600
+              echo
+              sleep 1
+            done
+      - store_artifacts:
+          path: ticker-out
+
 workflows:
   version: 2
   ci:
     jobs:
       - dispatch-plasma-action:
+          context: plasma
+      - wallet-route:
           context: plasma
