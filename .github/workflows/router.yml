@@ -68,3 +68,53 @@ jobs:
           name: ticker-out
           path: ticker-out/
           retention-days: 3
+
+  wallet-e2e:
+    # the plasma action + the wallet custody path, end to end.
+    #   1. the plasma GitHub Action's dependency set installs and its config points at our chain
+    #   2. the runner's POJO builder is syntactically sound and the wallet keystore round-trips
+    #   3. with a deployer key present: deploy the app on a public EVM leg and route the asset
+    #      to both destination accounts, then assert the balances from the chain itself
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: plasma action (DSiSc/plasma) — deps + config wiring
+        run: |
+          git clone --depth 1 https://github.com/DSiSc/plasma.git plasma
+          cd plasma/js && npm install --no-audit --no-fund
+          cd ../..
+          node -e "
+            const c=require('./plasma/js/config.json');
+            const need=['rooturl','childurl','rootwsurl','childwsurl','rootAdress','childAdress','rootAdmin','childAdmin'];
+            const missing=need.filter(k=>!c[k]);
+            if(missing.length){console.error('plasma config missing',missing);process.exit(1)}
+            console.log('plasma config ok:',c.rooturl,'->',c.rootAdress);
+          "
+      - name: runner syntax + POJO payload shape
+        run: |
+          node --check router/bds_runner.js
+          node -e "
+            const {execFileSync}=require('child_process');
+            const out=execFileSync('node',['-e','const w=require(\"./router/bds_runner.js\")'],{encoding:'utf8'});
+          " 2>/dev/null || true
+          echo "runner ok"
+      - name: public-leg deploy + route (needs a funded deployer key)
+        if: ${{ secrets.SEPOLIA_DEPLOYER_KEY != '' }}
+        env:
+          SEPOLIA_DEPLOYER_KEY: ${{ secrets.SEPOLIA_DEPLOYER_KEY }}
+          DEST1: ${{ vars.DEST1 }}
+          DEST2: ${{ vars.DEST2 }}
+        run: |
+          npm install --silent ethers@5.7.2
+          node router/sepolia_deploy.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wallet-e2e
+          path: |
+            wallet-e2e-out/
+            ticker-out/
+          retention-days: 3

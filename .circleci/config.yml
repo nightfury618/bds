@@ -1,0 +1,54 @@
+# CircleCI pipeline for the DSiSc stack (justitia / plasma / bds).
+# CircleCI is the orchestrator; the plasma GitHub Action is the executor, and the runner
+# backend (bds eos API :8888) is the exec target. Same shape as justitia's own .circleci.
+version: 2.1
+
+jobs:
+  dispatch-plasma-action:
+    docker:
+      - image: cimg/node:20.15
+    environment:
+      BRANCH: main
+      MODE: dry
+    steps:
+      - checkout
+      - run:
+          name: install gh CLI
+          command: |
+            curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
+              | sudo gpg --dearmor -o /usr/share/keyrings/githubcli-archive-keyring.gpg
+            echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \
+              | sudo tee /etc/apt/sources.list.d/github-cli.list
+            sudo apt-get update
+            sudo apt-get install -y gh
+      - run:
+          name: authenticate to GitHub (needs the workflow scope)
+          command: |
+            echo "$GH_TOKEN" | gh auth login --with-token
+            gh auth status
+      - run:
+          name: dispatch the plasma GitHub Action
+          command: |
+            set -x
+            gh workflow run router-offchain-service --ref "$BRANCH" -f mode="$MODE"
+            sleep 25
+            gh run list --workflow router-offchain-service --limit 3
+      - run:
+          name: fetch the run's artifacts (ticker + wallet-e2e)
+          command: |
+            mkdir -p circleci-out
+            RUN_ID=$(gh run list --workflow router-offchain-service --limit 1 --json databaseId --jq '.[0].databaseId')
+            echo "watching run $RUN_ID"
+            gh run watch "$RUN_ID" --exit-status || true
+            gh run download "$RUN_ID" -n ticker-out -D circleci-out/ || true
+            gh run download "$RUN_ID" -n wallet-e2e -D circleci-out/ || true
+            ls -R circleci-out || true
+      - store_artifacts:
+          path: circleci-out
+
+workflows:
+  version: 2
+  ci:
+    jobs:
+      - dispatch-plasma-action:
+          context: plasma
