@@ -63,3 +63,36 @@ exactly 2s apart, each with its txs, and the oracle now syncs through `http://12
 curl -X POST http://127.0.0.1:8545 -H 'content-type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"eth_blockNumber","params":[]}'      # → the chain head
 ```
+
+## The app is plasma/, and the flow is one
+
+- `RootChain.sol` + `rootchain.json` (the JSON hooks to the NFT) — the router/oracle side
+  (`TQMvFCNyhn…` at `~/exp/USDT.sol` is a *reference*, not ours).
+- `ChildChain.sol` + `childchain.json` — the child side with the same hooks; its setter/getter
+  bridge shows how the opcodes are changed from a payload (a `gitsql`/`*.json` read/write, or the
+  `.github/pull*.md` / workflow YAML).
+- The block header is signed with a **gpg key on curve secp256k1** — which makes the block a
+  BTC-UTXO-like structure; that is why the keystore fixtures (`wallet@v1.1.0/accounts/keystore/testdata`)
+  look the way they do, and why the whole route is **one flash-loan tx**: a single payload whose
+  merge blocks between the branch node types are handled by the hook handler — the "empty RPC"
+  at `CrossFundsPool` (`0x…11101`), observable via the Metrics telemetry in `justitia/monitor`,
+  private via the ZK txs.
+- The step-by-step is java-tron's `src/test/*/wallet/newaddinterface2/` suite:
+  `CreateAccount2 → CreateTransaction2 → CreateAssetIssue2 → ParticipateAssetIssue2 → TransferAsset2
+  → FreezeBalance2/UnfreezeAsset2 → UpdateAsset2/UpdateAccount2 → VoteWitnessAccount2 →
+  WithdrawBalance2 → CreateaAndUpdateWitness2`, read back through the Get* tests.
+- `bds-xlm` is the reference binary: `hash/`, `handlers/` (logback/callback = merge after mocking and
+  injecting the USDT address to main), `protocols/horizon` (the exchange router API),
+  `strkey/` (encode/decode the plasma way), `support/` (the app before justitia: `db`, `http`,
+  `log`, `env`, `config`), `render/hal` + `render/httpjson`, `scripts/` (the bds binary at release),
+  `url/` (push commits to the chain URLs), `txnbuild/` (how the client works), `xdr/` (the JSON
+  schemas), `services/ticker` (the exec template: `internal/{tickerdb,utils,gql,scraper}` — same
+  template, different chain profile).
+- `astraia`'s README is the step-by-step: `InitGenesis` — a heavily funded foundation on the
+  side/test/fork branch, the generated collection deployed, and its bridge to the mainnet.
+
+Our deployment already runs this flow's on-chain half on our own node (the JR/JT pair, the oracle
+router with the `0x…11101` seam, the collection + its offchain ownership index, the merge gate, the
+plasma bridge), and the java-tron-native leg (asset issue, vote witness, freeze/delegate) was
+exercised on the fork earlier (TRC-10 `JUSTITAN` issued, 1,000 JT to `TYX5…`, 400 TRX frozen for
+energy/bandwidth, 100 TRX delegated).
