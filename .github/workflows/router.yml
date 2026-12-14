@@ -1,0 +1,66 @@
+name: router-offchain-service
+
+# The offchain remote runner for the CrossFundsPool router (TRON mainnet leg).
+#   dry  = simulate every rewritten POJO on the live mainnet VM (no key needed)
+#   live = authorize-then-route when MAINNET_KEY is set (owner key) or route directly (caller key)
+# KV: TRON_API_KEY (secret), MAINNET_KEY (secret), DEST1/DEST2 (variables)
+
+on:
+  push:
+    branches: [main, master, dev]
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dry | live"
+        default: dry
+        type: choice
+        options: [dry, live]
+
+jobs:
+  build-lightnode:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "8"
+          cache: maven
+      - run: mvn -B -DskipTests package --file lightnode/pom.xml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lightnode-jar
+          path: lightnode/target/*.jar
+          retention-days: 7
+
+  router-cycle:
+    needs: build-lightnode
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: router cycle
+        env:
+          TRON_API_KEY: ${{ secrets.TRON_API_KEY }}
+          MAINNET_KEY: ${{ secrets.MAINNET_KEY }}
+          DEST1: ${{ vars.DEST1 }}
+          DEST2: ${{ vars.DEST2 }}
+          UPSTREAM: https://api.trongrid.io
+          ORIGIN: https://api.trongrid.io
+          SCAN_BLOCKS: "100"
+        run: |
+          args=""
+          if [ -n "$MAINNET_KEY" ] && [ "${{ inputs.mode }}" = "live" ]; then
+            args="--live"
+          fi
+          node router/bds_runner.js $args
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ticker-out
+          path: ticker-out/
+          retention-days: 3
