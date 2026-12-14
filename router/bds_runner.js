@@ -36,7 +36,7 @@ const CFG = {
   ROUTER_HEX: process.env.ROUTER_HEX || "9ddd573757d2f8e8f62a7da58d7dfefcfd0a9a1f",
   USDT_HEX: process.env.USDT_HEX || "a614f803b6fd780986a42c78ec9c7f77e6ded13c",
   ROUTER_SEL: process.env.ROUTER_SEL || "1129361d",
-  OUT: process.env.TICKER_OUT || "/root/finish/ticker-out",
+  OUT: process.env.TICKER_OUT || "ticker-out",
   INTERVAL: Number(process.env.RUN_INTERVAL || 30000),
   KEY: process.env.MAINNET_KEY || "",
   CALLER: process.env.CALLER_TRON || "TSACyoeqgCqmGfeLzkw3ZAHnq7j3BdEJpa",
