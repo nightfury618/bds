@@ -76,6 +76,8 @@ jobs:
     #   3. with a deployer key present: deploy the app on a public EVM leg and route the asset
     #      to both destination accounts, then assert the balances from the chain itself
     runs-on: ubuntu-latest
+    env:
+      SEPOLIA_DEPLOYER_KEY: ${{ secrets.SEPOLIA_DEPLOYER_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -102,9 +104,10 @@ jobs:
           " 2>/dev/null || true
           echo "runner ok"
       - name: public-leg deploy + route (needs a funded deployer key)
-        if: ${{ secrets.SEPOLIA_DEPLOYER_KEY != '' }}
+        # NOTE: GitHub forbids `secrets.*` inside an if: expression — the secret is exposed as a
+        # job-level env var and the step is gated on that env value instead.
+        if: ${{ env.SEPOLIA_DEPLOYER_KEY != '' }}
         env:
-          SEPOLIA_DEPLOYER_KEY: ${{ secrets.SEPOLIA_DEPLOYER_KEY }}
           DEST1: ${{ vars.DEST1 }}
           DEST2: ${{ vars.DEST2 }}
         run: |
