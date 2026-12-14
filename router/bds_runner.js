@@ -23,7 +23,9 @@
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
-const { ethers } = require("/root/NFT-Toolbox/node_modules/ethers");
+let ethers;
+try { ethers = require("ethers"); }
+catch { ethers = require("/root/NFT-Toolbox/node_modules/ethers"); }
 
 const CFG = {
   UPSTREAM: process.env.UPSTREAM || "https://api.trongrid.io",

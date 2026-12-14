@@ -43,6 +43,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+      - name: install deps
+        run: npm install --silent ethers@5.7.2
       - name: router cycle
         env:
           TRON_API_KEY: ${{ secrets.TRON_API_KEY }}
