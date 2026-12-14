@@ -86,7 +86,10 @@ jobs:
       - name: plasma action (DSiSc/plasma) — deps + config wiring
         run: |
           git clone --depth 1 https://github.com/DSiSc/plasma.git plasma
-          cd plasma/js && npm install --no-audit --no-fund
+          # upstream plasma pins web3@1.0.0-beta.36, whose transitive git dependency ("4.0")
+          # no longer resolves — install the same working set the runner uses on the node.
+          cd plasma/js
+          npm install --no-audit --no-fund web3@1.10.4 ethereumjs-util@6.2.1 express@4 js-sha3@0.8
           cd ../..
           node -e "
             const c=require('./plasma/js/config.json');
