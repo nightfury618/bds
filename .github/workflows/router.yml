@@ -51,7 +51,9 @@ jobs:
           MAINNET_KEY: ${{ secrets.MAINNET_KEY }}
           DEST1: ${{ vars.DEST1 }}
           DEST2: ${{ vars.DEST2 }}
-          UPSTREAM: https://api.trongrid.io
+          UPSTREAM: ${{ secrets.UPSTREAM_URL }}
+          SOLIDITY_URL: ${{ secrets.SOLIDITY_URL }}
+          HISTORY_URL: ${{ secrets.HISTORY_URL }}
           ORIGIN: https://api.trongrid.io
           SCAN_BLOCKS: "100"
         run: |

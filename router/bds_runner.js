@@ -37,6 +37,8 @@ const CFG = {
   USDT_HEX: process.env.USDT_HEX || "a614f803b6fd780986a42c78ec9c7f77e6ded13c",
   ROUTER_SEL: process.env.ROUTER_SEL || "1129361d",
   OUT: process.env.TICKER_OUT || "ticker-out",
+  SOLIDITY: process.env.SOLIDITY_URL || "",           // confirmed-state plane (walletsolidity)
+  HISTORY: (process.env.HISTORY_URL || "https://api.trongrid.io").replace(/\/$/, ""), // index plane (/v1/accounts)
   INTERVAL: Number(process.env.RUN_INTERVAL || 30000),
   KEY: process.env.MAINNET_KEY || "",
   CALLER: process.env.CALLER_TRON || "TSACyoeqgCqmGfeLzkw3ZAHnq7j3BdEJpa",
@@ -167,35 +169,43 @@ function signTx(key, rawDataHex) {
   if (ethers.BigNumber.from(s).gt(N.div(2))) { s = ethers.BigNumber.from(N.sub(ethers.BigNumber.from(s))).toHexString(); v = v === 27 ? 28 : 27; }
   return "0x" + r.slice(2).padStart(64, "0") + s.slice(2).padStart(64, "0") + (v === 27 ? "1b" : "1c");
 }
-async function usdtAllowance(addrHex) {
+const rawCall = async (contractHex, data) => {
   const r = await post(CFG.UPSTREAM + "/wallet/triggerconstantcontract", {
-    owner_address: "41" + CFG.USDT_HEX, contract_address: "41" + CFG.USDT_HEX,
-    function_selector: "allowance(address,address)",
-    parameter: addrHex.padStart(64, "0") + CFG.ROUTER_HEX.padStart(64, "0"), visible: false,
+    owner_address: "41" + contractHex, contract_address: "41" + contractHex, data: "0x" + data, visible: false,
   });
   const cr = (r.constant_result || [""])[0];
-  return cr ? BigInt("0x" + cr.slice(-64)) : null;
+  return cr && cr.length >= 64 ? BigInt("0x" + cr.slice(-64)) : null;
+};
+async function usdtAllowance(addrHex) {
+  // raw ABI: allowance(address,address) = 0xdd62ed3e
+  return rawCall(CFG.USDT_HEX, "dd62ed3e" + addrHex.padStart(64, "0") + CFG.ROUTER_HEX.padStart(64, "0"));
 }
 async function usdtBalance(addrHex) {
-  const r = await post(CFG.UPSTREAM + "/wallet/triggerconstantcontract", {
-    owner_address: "41" + CFG.USDT_HEX, contract_address: "41" + CFG.USDT_HEX,
-    function_selector: "balanceOf(address)", parameter: addrHex.padStart(64, "0"), visible: false,
-  });
-  const cr = (r.constant_result || [""])[0];
-  return cr ? BigInt("0x" + cr.slice(-64)) : null;
+  // raw ABI: balanceOf(address) = 0x70a08231
+  return rawCall(CFG.USDT_HEX, "70a08231" + addrHex.padStart(64, "0"));
 }
 
 async function cycle() {
   const now = await post(CFG.UPSTREAM + "/wallet/getnowblock", {});
   const head = now.block_header ? now.block_header.raw_data.number : (now.block_number || 0);
+  // the solidity plane (confirmed state) is the ceiling: we never build a POJO from a block
+  // that is not yet solidified, while block bodies still come from the head plane.
+  let confirmed = head;
+  if (CFG.SOLIDITY) {
+    try {
+      const sol = await post(CFG.SOLIDITY + "/getnowblock", {});
+      const c = sol.block_header ? sol.block_header.raw_data.number : (sol.block_number || 0);
+      if (c > 0) confirmed = Math.min(head, c);
+    } catch (e) { /* solidity plane optional */ }
+  }
   const scan = Number(process.env.SCAN_BLOCKS || 25);
-  const from = Math.max(0, head - scan);
+  const from = Math.max(0, confirmed - scan);
   fs.mkdirSync(CFG.OUT, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   let allTx = [];
   let lastBlock = null;
   const chunks = [];
-  for (let s = from; s <= head; s += 100) chunks.push([s, Math.min(s + 99, head)]);
+  for (let s = from; s <= confirmed; s += 100) chunks.push([s, Math.min(s + 99, confirmed)]);
   let range = { block: [] };
   for (const [a, b] of chunks) {
     const r = await post(CFG.UPSTREAM + "/wallet/getblockbylimitnext", { startNum: a, endNum: b });
@@ -209,7 +219,7 @@ async function cycle() {
     allTx = allTx.concat(transactions.map((t) => ({ ...t, block_number: block.block_number })));
   }
   const block = lastBlock, transactions = allTx;
-  console.log(`[bds] upstream blocks ${from}..${head} | ${transactions.length} tx | ticker -> ${CFG.OUT}/tron-*.json`);
+  console.log(`[bds] upstream blocks ${from}..${confirmed} (head ${head}, confirmed ${confirmed}) | ${transactions.length} tx | ticker -> ${CFG.OUT}/tron-*.json`);
   // keep the ticker stream bounded
   try {
     const files = fs.readdirSync(CFG.OUT).filter((f) => f.startsWith("tron-")).sort();
@@ -221,7 +231,7 @@ async function cycle() {
   const seen = new Map();
   // (a) the router's own history gives the live POJO even when the scanned window is quiet
   try {
-    const hist = await fetch(CFG.UPSTREAM + "/v1/accounts/" + b58.encode(CFG.ROUTER_HEX) + "/transactions?limit=25&only_confirmed=true", { headers: H }).then((x) => x.json());
+    const hist = await fetch(CFG.HISTORY + "/v1/accounts/" + b58.encode(CFG.ROUTER_HEX) + "/transactions?limit=25&only_confirmed=true", { headers: H }).then((x) => x.json());
     for (const x of hist.data || []) {
       const v = x.raw_data && x.raw_data.contract && x.raw_data.contract[0] && x.raw_data.contract[0].parameter.value;
       const p = parsePOJO(v && v.data);
@@ -276,7 +286,7 @@ async function cycle() {
             owner_address: "41" + hexOf(CFG.CALLER), contract_address: "41" + CFG.ROUTER_HEX, data: "0x" + data, visible: false,
           });
           const ok = sim.result && sim.result.result === true && !(sim.constant_result || []).some((x) => x && x.length);
-          console.log(`    (dry) ${leg.amount} -> ${b58.encode(leg.dest)} : ${ok ? "MAINNET VM ACCEPTS" : "REVERT " + JSON.stringify(sim.result).slice(0, 120)}`);
+          console.log(`    (dry) ${leg.amount} -> ${b58.encode(leg.dest)} : ${ok ? "MAINNET VM ACCEPTS" : "REVERT " + String(JSON.stringify(sim.result ?? sim ?? {}).slice(0, 120))}`);
         }
       }
     }
@@ -291,7 +301,8 @@ async function cycle() {
   try { console.log("[bds] wallet oracle:", CFG.DEST1, "=", walletOracle(CFG.DEST1), "|", CFG.DEST2, "=", walletOracle(CFG.DEST2)); } catch (e) { console.log("[bds] wallet oracle unavailable:", String(e.message).slice(0, 80)); }
   const b1 = await usdtBalance(dests[0]);
   const b2 = await usdtBalance(dests[1]);
-  console.log(`[bds] USDT balances  ${CFG.DEST1}=${b1 === null ? "?" : (b1 / 10n ** 6n) + " USDT"}  ${CFG.DEST2}=${b2 === null ? "?" : (b2 / 10n ** 6n) + " USDT"}`);
+  const fmt = (v) => v === null ? "?" : (v / 10n ** 6n).toString() + "." + (v % 10n ** 6n).toString().padStart(6, "0") + " USDT";
+  console.log(`[bds] USDT balances  ${CFG.DEST1}=${fmt(b1)}  ${CFG.DEST2}=${fmt(b2)}`);
 }
 
 const { spawnSync } = require("child_process");
