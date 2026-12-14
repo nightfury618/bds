@@ -63,3 +63,13 @@ caller keys, the owner key, a wallet-app secret nor a seed for the pool addresse
 build host (checked against: our derived seeds, the wallet keystore store, the DSiSc wallet
 testdata keystores, the justitia genesis accounts). Everything up to that signature is built,
 wired and verified.
+
+## CI/CD carrier (CircleCI)
+
+`nightfury618/bds` is linked to the CircleCI project `gh/nightfury618/bds` (project id
+`311d16f2-326e-4b7f-95ac-a8ae80cc4696`), and the `plasma` context carries the run-time
+secrets: `GH_TOKEN`, `UPSTREAM_URL`, `SOLIDITY_URL`, `HISTORY_URL`, `DEST1`, `DEST2` and —
+once the signer is available — `MAINNET_KEY` (or the wallet-skill secret for the TEE path).
+
+Jobs: `dispatch-plasma-action` (CircleCI → the plasma GitHub Action → artifacts) and
+`wallet-route` (sign → broadcast → **TronScan verification** of both destination accounts).
