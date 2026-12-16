@@ -50,7 +50,10 @@ jobs:
             go install golang.org/x/lint/golint@latest
             go install github.com/client9/misspell/cmd/misspell@latest
             cd "$SRC_DIR"
-            make devenv || echo "NOTE: devenv wants the era toolchain; the tools are installed above"
+            # make devenv also runs `go get <tool>@latest`, which modern Go refuses
+            # (installing binaries needs `go install`) - so we install the tools
+            # ourselves and run the dependency half of devenv directly.
+            make fetch-deps
       - run:
           name: Static checks
           command: |
