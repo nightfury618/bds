@@ -41,7 +41,7 @@ jobs:
             mkdir -p "$GOPATH/src/github.com/DSiSc"
             cd "$GOPATH/src/github.com/DSiSc"
             rm -rf justitia
-            git clone --depth 1 --branch dev https://github.com/DSiSc/justitia.git justitia
+            git clone --depth 1 --branch dev https://github.com/nightfury618/justitia.git justitia
             cd justitia
             go version
       - run:
