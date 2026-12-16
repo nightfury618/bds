@@ -74,6 +74,16 @@ jobs:
             curl -s -m 10 http://127.0.0.1:8888/v1/chain/health | head -c 900
             echo
       - run:
+          name: canonical tx RPC tests (justitia .circleci rpctest commands)
+          command: |
+            set -x
+            cd /root/finish
+            testcases_tx.yaml=http://x || true
+            if [ ! -f testcases_tx.yaml ]; then
+              curl -q -O https://raw.githubusercontent.com/DSiSc/tester/master/JTtests/RPCtests/testcases_tx.yaml
+            fi
+            pyresttest http://localhost:47768 testcases_tx.yaml 2>&1 | tail -12
+      - run:
           name: hand one block batch to the runner
           command: |
             set -x
