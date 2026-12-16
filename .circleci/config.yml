@@ -46,11 +46,15 @@ jobs:
           name: Get dependencies
           command: |
             set -e
+            export PATH="$(go env GOPATH)/bin:$PATH"
+            go install golang.org/x/lint/golint@latest
+            go install github.com/client9/misspell/cmd/misspell@latest
             cd "$SRC_DIR"
-            make devenv || (go install golang.org/x/lint/golint@latest && make static-check)
+            make devenv || echo "NOTE: devenv wants the era toolchain; the tools are installed above"
       - run:
           name: Static checks
           command: |
+            export PATH="$(go env GOPATH)/bin:$PATH"
             cd "$SRC_DIR" && make static-check
       - run:
           name: Correctness check
