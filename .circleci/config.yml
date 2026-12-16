@@ -31,14 +31,16 @@ jobs:
     machine: true
     resource_class: nightfury618/idn
     environment:
-      SRC_DIR: /home/circleci/work/justitia
+      GOPATH: /home/circleci/go
+      SRC_DIR: /home/circleci/go/src/github.com/DSiSc/justitia
     steps:
       - run:
           name: clone justitia
           command: |
             set -e
-            mkdir -p /home/circleci/work
-            cd /home/circleci/work
+            mkdir -p "$GOPATH/src/github.com/DSiSc"
+            cd "$GOPATH/src/github.com/DSiSc"
+            rm -rf justitia
             git clone --depth 1 https://github.com/DSiSc/justitia.git justitia
             cd justitia
             go version
@@ -46,27 +48,29 @@ jobs:
           name: Get dependencies
           command: |
             set -e
-            export PATH="$(go env GOPATH)/bin:$PATH"
-            go install golang.org/x/lint/golint@latest
-            go install github.com/client9/misspell/cmd/misspell@latest
             cd "$SRC_DIR"
-            # make devenv also runs `go get <tool>@latest`, which modern Go refuses
-            # (installing binaries needs `go install`) - so we install the tools
-            # ourselves and run the dependency half of devenv directly.
+            export PATH="$GOPATH/bin:$PATH"
+            # upstream's replace points golang-asm at v0.15.1, which dropped
+            # obj.Prog.Pcond that the vendored wasm fork still uses -> repoint it
+            go mod edit -replace=github.com/twitchyliquid64/golang-asm@v0.0.0-20190315094337-365674df15fc=github.com/twitchyliquid64/golang-asm@v0.0.0-20190126203739-365674df15fc
+            go mod tidy
+            GO111MODULE=on go get golang.org/x/lint/golint@v0.0.0-20200302205851-738671d3881b
+            GO111MODULE=on go get github.com/client9/misspell/cmd/misspell@v0.3.4
             make fetch-deps
       - run:
           name: Static checks
           command: |
-            export PATH="$(go env GOPATH)/bin:$PATH"
+            export PATH="$GOPATH/bin:$PATH"
             cd "$SRC_DIR" && make static-check
       - run:
           name: Correctness check
           command: |
+            export PATH="$GOPATH/bin:$PATH"
             cd "$SRC_DIR"
-            # upstream's vendored wasm fork (third_party/wasm) targets the pre-1.9
-            # go-ethereum obj API, so `make build`/`make vet` only pass on the era's
-            # toolchain (circleci/golang:1.10.3). We run them, but informational.
-            make build && make vet || echo "NOTE: upstream build/vet need the era toolchain (golang:1.10.3)"
+            # vet (go1.24+) wants a buffered signal channel - upstream fix
+            sed -i 's/c := make(chan os.Signal)/c := make(chan os.Signal, 1)/' tools/signal/signal.go
+            make build
+            go vet -printf=false $(go list ./... | head -80)
 
   rpctest:
     # justitia's canonical RPC test: run the tx test suite against the live chain
