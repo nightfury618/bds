@@ -46,6 +46,37 @@ jobs:
       - store_artifacts:
           path: circleci-out
 
+  bds-runner:
+    # "bds as runner": the off-chain exec target IS this machine (self-hosted machine
+    # runner, resource class nightfury618/idn). The job drives the local stack:
+    # justitia chain A/B, the bds eos API (:8888) and the kafka-rest proxy (:8082),
+    # and hands one block batch to the runner for execution.
+    machine: true
+    resource_class: nightfury618/idn
+    steps:
+      - run:
+          name: bds runner - the off-chain exec target
+          command: |
+            set -x
+            systemctl is-active circleci-runner
+            for p in 47768 47769 8888 8082 8545 50051 50053; do
+              if (echo > /dev/tcp/127.0.0.1/$p) 2>/dev/null; then echo "  :$p up"; else echo "  :$p down"; fi
+            done
+            curl -s -m 10 http://127.0.0.1:8888/v1/chain/health | head -c 900
+            echo
+      - run:
+          name: hand one block batch to the runner
+          command: |
+            set -x
+            HEAD=$(curl -s -m 10 -X POST -H 'Content-Type: application/json' \
+              --data '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}' \
+              http://127.0.0.1:47768 | sed -n 's/.*"result" *: *"\([^"]*\)".*/\1/p')
+            echo "head=$HEAD"
+            curl -s -m 30 -X POST http://127.0.0.1:8888/v1/chain/send_block \
+              -H 'Content-Type: application/json' \
+              -d "{\"block_num_or_id\": \"${HEAD:-latest}\"}" | head -c 900
+            echo
+
   wallet-route:
     # The wallet leg: the migrated asset is routed to the two destination accounts and the
     # result is verified on TronScan. The signer comes from the CircleCI context ("plasma"),
@@ -93,3 +124,4 @@ workflows:
           context: plasma
       - wallet-route:
           context: plasma
+      - bds-runner
