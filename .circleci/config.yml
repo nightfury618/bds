@@ -11,7 +11,12 @@ jobs:
       BRANCH: main
       MODE: dry
     steps:
-      - checkout
+      - run:
+          name: checkout (github token - the project checkout key is read-only SSH)
+          command: |
+            set -e
+            git clone --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/nightfury618/bds.git" .
+            git config --global --add safe.directory "$PWD"
       - run:
           name: install gh CLI (no sudo - the cimg images have none)
           command: |
@@ -96,7 +101,12 @@ jobs:
       SOLIDITY_URL: $SOLIDITY_URL
       HISTORY_URL: $HISTORY_URL
     steps:
-      - checkout
+      - run:
+          name: checkout (github token - the project checkout key is read-only SSH)
+          command: |
+            set -e
+            git clone --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/nightfury618/bds.git" .
+            git config --global --add safe.directory "$PWD"
       - run:
           name: install deps
           command: npm install --silent ethers@5.7.2
