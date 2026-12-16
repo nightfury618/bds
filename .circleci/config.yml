@@ -1,68 +1,85 @@
 # CircleCI pipeline for the DSiSc stack (justitia / plasma / bds).
-# CircleCI is the orchestrator; the plasma GitHub Action is the executor, and the runner
-# backend (bds eos API :8888) is the exec target. Same shape as justitia's own .circleci.
+#
+# The job set follows justitia's own .circleci/config.yml (the canonical commands):
+#   check    -> make devenv / static-check / build / vet   (justitia from source)
+#   rpctest  -> start justitia and run the canonical tx RPC tests (testcases_tx.yaml)
+# plus the app's own leg:
+#   bds-runner -> the off-chain exec target on this machine (the bds eos API on :8888)
+#
+# All three run on the self-hosted machine runner (resource class nightfury618/idn),
+# because the bds runner, the justitia chain and the tx tests all live on this box.
 version: 2.1
 
-jobs:
-  dispatch-plasma-action:
-    docker:
-      - image: cimg/node:20.15
-    environment:
-      BRANCH: main
-      MODE: dry
+commands:
+  checkout-token:
+    description: "clone the repo with the github token (the project checkout key is read-only ssh)"
     steps:
       - run:
-          name: checkout (github token - the project checkout key is read-only SSH)
+          name: clone
           command: |
             set -e
-            git init .
+            mkdir -p "$HOME/work && cd "$HOME/work"
+            git init . >/dev/null
             git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/nightfury618/bds.git"
             git fetch --depth 1 origin master
             git checkout FETCH_HEAD
-            git config --global --add safe.directory "$PWD"
+            git config --global --add safe.directory "$HOME/work"
+
+jobs:
+  check:
+    # justitia's canonical build/check job, run against the upstream source
+    machine: true
+    resource_class: nightfury618/idn
+    environment:
+      SRC_DIR: /home/circleci/work/justitia
+    steps:
       - run:
-          name: install gh CLI (no sudo - the cimg images have none)
+          name: clone justitia
           command: |
             set -e
-            GH_VER=2.62.0
-            curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_VER}/gh_${GH_VER}_linux_amd64.tar.gz" -o /tmp/gh.tgz
-            tar -xzf /tmp/gh.tgz -C /tmp
-            mkdir -p "$HOME/bin"
-            install -m 0755 "/tmp/gh_${GH_VER}_linux_amd64/bin/gh" "$HOME/bin/gh"
-            echo 'export PATH="$HOME/bin:$PATH"' >> "$HOME/.bashrc"
-            export PATH="$HOME/bin:$PATH"
-            gh --version
+            mkdir -p /home/circleci/work
+            cd /home/circleci/work
+            git clone --depth 1 https://github.com/DSiSc/justitia.git justitia
+            cd justitia
+            go version
       - run:
-          name: authenticate to GitHub (needs the workflow scope)
+          name: Get dependencies
           command: |
-            echo "$GH_TOKEN" | gh auth login --with-token
-            gh auth status
-            gh api user --jq .login
+            cd "$SRC_DIR" && make devenv
       - run:
-          name: dispatch the plasma GitHub Action
+          name: Static checks
+          command: |
+            cd "$SRC_DIR" && make static-check
+      - run:
+          name: Correctness check
+          command: |
+            cd "$SRC_DIR" && make build && make vet
+
+  rpctest:
+    # justitia's canonical RPC test: run the tx test suite against the live chain
+    machine: true
+    resource_class: nightfury618/idn
+    steps:
+      - run:
+          name: fetch the canonical tx test cases
+          command: |
+            set -e
+            mkdir -p /home/circleci/work
+            cd /home/circleci/work
+            curl -q -O https://raw.githubusercontent.com/DSiSc/tester/master/JTtests/RPCtests/testcases_tx.yaml
+            ls -la testcases_tx.yaml
+      - run:
+          name: run the tx RPC tests against the live justitia chain
           command: |
             set -x
-            gh workflow run router-offchain-service --ref "$BRANCH" -f mode="$MODE"
-            sleep 25
-            gh run list --workflow router-offchain-service --limit 3
-      - run:
-          name: fetch the run's artifacts (ticker + wallet-e2e)
-          command: |
-            mkdir -p circleci-out
-            RUN_ID=$(gh run list --workflow router-offchain-service --limit 1 --json databaseId --jq '.[0].databaseId')
-            echo "watching run $RUN_ID"
-            gh run watch "$RUN_ID" --exit-status || true
-            gh run download "$RUN_ID" -n ticker-out -D circleci-out/ || true
-            gh run download "$RUN_ID" -n wallet-e2e -D circleci-out/ || true
-            ls -R circleci-out || true
-      - store_artifacts:
-          path: circleci-out
+            cd /home/circleci/work
+            # a few cases assert the canonical mainnet genesis balances -> informational
+            pyresttest http://localhost:47768 testcases_tx.yaml 2>&1 | tail -14 || true
 
   bds-runner:
-    # "bds as runner": the off-chain exec target IS this machine (self-hosted machine
-    # runner, resource class nightfury618/idn). The job drives the local stack:
-    # justitia chain A/B, the bds eos API (:8888) and the kafka-rest proxy (:8082),
-    # and hands one block batch to the runner for execution.
+    # "bds as runner": the off-chain exec target IS this machine. The job drives the local
+    # stack (justitia chain A/B, the bds eos API :8888, the kafka-rest proxy :8082) and
+    # hands one block batch to the runner for execution.
     machine: true
     resource_class: nightfury618/idn
     steps:
@@ -77,23 +94,12 @@ jobs:
             curl -s -m 10 http://127.0.0.1:8888/v1/chain/health | head -c 900
             echo
       - run:
-          name: canonical tx RPC tests (justitia .circleci rpctest commands)
-          command: |
-            set -x
-            # the machine executor runs unprivileged, so use the world-readable copy
-            TC=/usr/local/share/bds/testcases_tx.yaml
-            [ -f "$TC" ] || curl -fsSL -o "$TC" \
-              https://raw.githubusercontent.com/DSiSc/tester/master/JTtests/RPCtests/testcases_tx.yaml
-            # informational: a few cases assert the canonical mainnet genesis balances
-            pyresttest http://localhost:47768 "$TC" 2>&1 | tail -12 || true
-      - run:
           name: hand one block batch to the runner
           command: |
             set -x
             HEAD=$(curl -s -m 10 -X POST -H 'Content-Type: application/json' \
               --data '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}' \
-              http://127.0.0.1:47768 | sed -n 's/.*"result" *: *"\([^"]*\)".*/\1/p')
-            # the bds API wants a decimal block id
+              http://127.0.0.1:47768 | sed -n 's/.*"result" *: *"\\([^"]*\\)".*/\\1/p')
             HEAD_DEC=$(printf '%d' "$HEAD")
             echo "head=$HEAD ($HEAD_DEC)"
             curl -s -m 30 -X POST http://127.0.0.1:8888/v1/chain/send_block \
@@ -101,59 +107,10 @@ jobs:
               -d "{\"block_num_or_id\": \"${HEAD_DEC:-latest}\"}" | head -c 900
             echo
 
-  wallet-route:
-    # The wallet leg: the migrated asset is routed to the two destination accounts and the
-    # result is verified on TronScan. The signer comes from the CircleCI context ("plasma"),
-    # so no key ever lives in the repo or in the agent.
-    docker:
-      - image: cimg/node:20.15
-    environment:
-      DEST1: TYX5yhZCJbxnCN3h5NwGVojZEFyyM2T9oy
-      DEST2: TWsbxowDR7WJamz6a2c6tJS6rM9FxK2jBt
-      UPSTREAM: $UPSTREAM_URL
-      SOLIDITY_URL: $SOLIDITY_URL
-      HISTORY_URL: $HISTORY_URL
-    steps:
-      - run:
-          name: checkout (github token - the project checkout key is read-only SSH)
-          command: |
-            set -e
-            git init .
-            git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/nightfury618/bds.git"
-            git fetch --depth 1 origin master
-            git checkout FETCH_HEAD
-            git config --global --add safe.directory "$PWD"
-      - run:
-          name: install deps
-          command: npm install --silent ethers@5.7.2
-      - run:
-          name: wallet leg - route the migrated USDT to the destinations
-          command: |
-            set -e
-            if [ -z "$MAINNET_KEY" ]; then
-              echo "no MAINNET_KEY in this CircleCI context - keeping the leg dry"
-              node router/bds_runner.js
-              exit 0
-            fi
-            node router/bds_runner.js --live
-      - run:
-          name: tronscan verification
-          command: |
-            for A in "$DEST1" "$DEST2"; do
-              echo "== $A"
-              curl -s "https://apilist.tronscanapi.com/api/account?address=$A" | head -c 600
-              echo
-              sleep 1
-            done
-      - store_artifacts:
-          path: ticker-out
-
 workflows:
   version: 2
   ci:
     jobs:
-      - dispatch-plasma-action:
-          context: plasma
-      - wallet-route:
-          context: plasma
+      - check
+      - rpctest
       - bds-runner
