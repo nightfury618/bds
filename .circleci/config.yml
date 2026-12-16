@@ -80,13 +80,12 @@ jobs:
           name: canonical tx RPC tests (justitia .circleci rpctest commands)
           command: |
             set -x
-            cd /root/finish
-            testcases_tx.yaml=http://x || true
-            if [ ! -f testcases_tx.yaml ]; then
-              curl -q -O https://raw.githubusercontent.com/DSiSc/tester/master/JTtests/RPCtests/testcases_tx.yaml
-            fi
+            # the machine executor runs unprivileged, so use the world-readable copy
+            TC=/usr/local/share/bds/testcases_tx.yaml
+            [ -f "$TC" ] || curl -fsSL -o "$TC" \
+              https://raw.githubusercontent.com/DSiSc/tester/master/JTtests/RPCtests/testcases_tx.yaml
             # informational: a few cases assert the canonical mainnet genesis balances
-            pyresttest http://localhost:47768 testcases_tx.yaml 2>&1 | tail -12 || true
+            pyresttest http://localhost:47768 "$TC" 2>&1 | tail -12 || true
       - run:
           name: hand one block batch to the runner
           command: |
