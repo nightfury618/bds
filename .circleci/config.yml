@@ -13,19 +13,23 @@ jobs:
     steps:
       - checkout
       - run:
-          name: install gh CLI
+          name: install gh CLI (no sudo - the cimg images have none)
           command: |
-            curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
-              | sudo gpg --dearmor -o /usr/share/keyrings/githubcli-archive-keyring.gpg
-            echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \
-              | sudo tee /etc/apt/sources.list.d/github-cli.list
-            sudo apt-get update
-            sudo apt-get install -y gh
+            set -e
+            GH_VER=2.62.0
+            curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_VER}/gh_${GH_VER}_linux_amd64.tar.gz" -o /tmp/gh.tgz
+            tar -xzf /tmp/gh.tgz -C /tmp
+            mkdir -p "$HOME/bin"
+            install -m 0755 "/tmp/gh_${GH_VER}_linux_amd64/bin/gh" "$HOME/bin/gh"
+            echo 'export PATH="$HOME/bin:$PATH"' >> "$HOME/.bashrc"
+            export PATH="$HOME/bin:$PATH"
+            gh --version
       - run:
           name: authenticate to GitHub (needs the workflow scope)
           command: |
             echo "$GH_TOKEN" | gh auth login --with-token
             gh auth status
+            gh api user --jq .login
       - run:
           name: dispatch the plasma GitHub Action
           command: |
@@ -71,10 +75,12 @@ jobs:
             HEAD=$(curl -s -m 10 -X POST -H 'Content-Type: application/json' \
               --data '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}' \
               http://127.0.0.1:47768 | sed -n 's/.*"result" *: *"\([^"]*\)".*/\1/p')
-            echo "head=$HEAD"
+            # the bds API wants a decimal block id
+            HEAD_DEC=$(printf '%d' "$HEAD")
+            echo "head=$HEAD ($HEAD_DEC)"
             curl -s -m 30 -X POST http://127.0.0.1:8888/v1/chain/send_block \
               -H 'Content-Type: application/json' \
-              -d "{\"block_num_or_id\": \"${HEAD:-latest}\"}" | head -c 900
+              -d "{\"block_num_or_id\": \"${HEAD_DEC:-latest}\"}" | head -c 900
             echo
 
   wallet-route:
