@@ -53,19 +53,17 @@ jobs:
             # go.mod replaces github.com/DSiSc/wasm with ./third_party/wasm -> fetch it first
             mkdir -p third_party
             [ -d third_party/wasm ] || git clone --depth 1 https://github.com/DSiSc/wasm.git third_party/wasm
-            # the DSiSc deps the release notes pin (fetch-deps checks them out in GOPATH/src)
-            while IFS=: read -r repo ver; do
-              case "$repo" in ""|\#*) continue;; esac
-              mkdir -p "$GOPATH/src/$(dirname "$repo")"
-              [ -d "$GOPATH/src/$repo" ] || git clone --depth 1 "https://${repo#github.com/}" "$GOPATH/src/$repo"
-            done < release-notes/master.txt
+            # the DSiSc modules themselves resolve from the proxy (go.mod pins them);
+            # only the wasm fork is a local replace
             # upstream's replace points golang-asm at v0.15.1, which dropped
             # obj.Prog.Pcond that the vendored wasm fork still uses -> repoint it
             go mod edit -replace=github.com/twitchyliquid64/golang-asm@v0.0.0-20190315094337-365674df15fc=github.com/twitchyliquid64/golang-asm@v0.0.0-20190126203739-365674df15fc
             go mod tidy
             GO111MODULE=on go get golang.org/x/lint/golint@v0.0.0-20200302205851-738671d3881b
             GO111MODULE=on go get github.com/client9/misspell/cmd/misspell@v0.3.4
-            make fetch-deps
+            # upstream's ensure_deps.sh does `git checkout master` in the project root
+            # (master has no go.mod) - so we just resolve the module graph here
+            go mod download
       - run:
           name: Static checks
           command: |
