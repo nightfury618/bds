@@ -57,7 +57,7 @@ jobs:
             while IFS=: read -r repo ver; do
               case "$repo" in ""|\#*) continue;; esac
               mkdir -p "$GOPATH/src/$(dirname "$repo")"
-              [ -d "$GOPATH/src/$repo" ] || git clone --depth 1 "https://github.com/$repo.git" "$GOPATH/src/$repo"
+              [ -d "$GOPATH/src/$repo" ] || git clone --depth 1 "https://${repo#github.com/}" "$GOPATH/src/$repo"
             done < release-notes/master.txt
             # upstream's replace points golang-asm at v0.15.1, which dropped
             # obj.Prog.Pcond that the vendored wasm fork still uses -> repoint it
