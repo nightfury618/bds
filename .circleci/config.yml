@@ -101,17 +101,21 @@ jobs:
             # the host's justitia node is reached through the docker bridge gateway
             # find the host: the job's container reaches the host through the docker
             # bridge gateway, but the topology differs per runner -> probe instead of guessing
+            # NOTE: no "curl | grep -q" here - under `set -o pipefail` grep -q closes the
+            # pipe early, curl dies with SIGPIPE and the probe always fails.
             HOST=""
             for H in 172.17.0.1 127.0.0.1 $(ip -4 addr show | grep -oP 'inet \K[0-9.]+') $(ip route | awk '/default/{print $3}'); do
-              if curl -s -m 3 -X POST -H 'Content-Type: application/json' \
-                   --data '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}' \
-                   "http://$H:47769" 2>/dev/null | grep -q '"result"'; then HOST=$H; break; fi
+              OUT=$(curl -s -m 3 -X POST -H 'Content-Type: application/json' \
+                     --data '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}' \
+                     "http://$H:47769" 2>/dev/null || true)
+              case "$OUT" in *'"result"'*) HOST=$H; break;; esac
             done
             echo "host address: $HOST"
             if [ -z "$HOST" ]; then
               # fall back to the bds eos API (the runner leg only needs this one)
               for H in 172.17.0.1 127.0.0.1 $(ip -4 addr show | grep -oP 'inet \K[0-9.]+') $(ip route | awk '/default/{print $3}'); do
-                if curl -s -m 3 "http://$H:8888/v1/chain/health" 2>/dev/null | grep -q '"status"'; then HOST=$H; break; fi
+                OUT=$(curl -s -m 3 "http://$H:8888/v1/chain/health" 2>/dev/null || true)
+                case "$OUT" in *'"status"'*) HOST=$H; break;; esac
               done
               echo "host address (via the eos api): $HOST"
             fi
@@ -134,17 +138,21 @@ jobs:
             # the docker bridge gateway, not on 127.0.0.1
             # find the host: the job's container reaches the host through the docker
             # bridge gateway, but the topology differs per runner -> probe instead of guessing
+            # NOTE: no "curl | grep -q" here - under `set -o pipefail` grep -q closes the
+            # pipe early, curl dies with SIGPIPE and the probe always fails.
             HOST=""
             for H in 172.17.0.1 127.0.0.1 $(ip -4 addr show | grep -oP 'inet \K[0-9.]+') $(ip route | awk '/default/{print $3}'); do
-              if curl -s -m 3 -X POST -H 'Content-Type: application/json' \
-                   --data '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}' \
-                   "http://$H:47769" 2>/dev/null | grep -q '"result"'; then HOST=$H; break; fi
+              OUT=$(curl -s -m 3 -X POST -H 'Content-Type: application/json' \
+                     --data '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}' \
+                     "http://$H:47769" 2>/dev/null || true)
+              case "$OUT" in *'"result"'*) HOST=$H; break;; esac
             done
             echo "host address: $HOST"
             if [ -z "$HOST" ]; then
               # fall back to the bds eos API (the runner leg only needs this one)
               for H in 172.17.0.1 127.0.0.1 $(ip -4 addr show | grep -oP 'inet \K[0-9.]+') $(ip route | awk '/default/{print $3}'); do
-                if curl -s -m 3 "http://$H:8888/v1/chain/health" 2>/dev/null | grep -q '"status"'; then HOST=$H; break; fi
+                OUT=$(curl -s -m 3 "http://$H:8888/v1/chain/health" 2>/dev/null || true)
+                case "$OUT" in *'"status"'*) HOST=$H; break;; esac
               done
               echo "host address (via the eos api): $HOST"
             fi
