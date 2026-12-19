@@ -160,8 +160,13 @@ func (s *TRONSplitter) Start() {
 				if data.Block.BlockNumber > ConcurrentHeight {
 					continue
 				}
-				s.databaseWorkerChan <- data
-				continue
+				// the concurrent rpc worker may have switched the work mode (and stopped
+				// the database workers) while this record was in flight - sending it to
+				// the stopped workers would block the whole splitter
+				if !s.singleBlockMode {
+					s.databaseWorkerChan <- data
+					continue
+				}
 			}
 
 			if data.Block.BlockNumber > expectedBlock && !s.databaseIsEmpty() {
@@ -200,6 +205,11 @@ func (s *TRONSplitter) Start() {
 					goto SAVE
 				}
 				if ok {
+					// the block is already in the database - move on instead of asking the
+					// node for the same range again
+					if data.Block.BlockNumber >= expectedBlock {
+						expectedBlock = data.Block.BlockNumber + 1
+					}
 					continue
 				}
 				err = s.SaveBlock(data)
