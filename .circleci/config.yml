@@ -102,12 +102,19 @@ jobs:
             # find the host: the job's container reaches the host through the docker
             # bridge gateway, but the topology differs per runner -> probe instead of guessing
             HOST=""
-            for H in 172.17.0.1 127.0.0.1 $(ip route | awk '/default/{print $3}'); do
+            for H in 172.17.0.1 127.0.0.1 $(ip -4 addr show | grep -oP 'inet \K[0-9.]+') $(ip route | awk '/default/{print $3}'); do
               if curl -s -m 3 -X POST -H 'Content-Type: application/json' \
                    --data '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}' \
                    "http://$H:47769" 2>/dev/null | grep -q '"result"'; then HOST=$H; break; fi
             done
             echo "host address: $HOST"
+            if [ -z "$HOST" ]; then
+              # fall back to the bds eos API (the runner leg only needs this one)
+              for H in 172.17.0.1 127.0.0.1 $(ip -4 addr show | grep -oP 'inet \K[0-9.]+') $(ip route | awk '/default/{print $3}'); do
+                if curl -s -m 3 "http://$H:8888/v1/chain/health" 2>/dev/null | grep -q '"status"'; then HOST=$H; break; fi
+              done
+              echo "host address (via the eos api): $HOST"
+            fi
             # a few cases assert the canonical mainnet genesis balances -> informational
             pyresttest "http://$HOST:47769" testcases_tx.yaml 2>&1 | tail -14 || true
 
@@ -128,12 +135,19 @@ jobs:
             # find the host: the job's container reaches the host through the docker
             # bridge gateway, but the topology differs per runner -> probe instead of guessing
             HOST=""
-            for H in 172.17.0.1 127.0.0.1 $(ip route | awk '/default/{print $3}'); do
+            for H in 172.17.0.1 127.0.0.1 $(ip -4 addr show | grep -oP 'inet \K[0-9.]+') $(ip route | awk '/default/{print $3}'); do
               if curl -s -m 3 -X POST -H 'Content-Type: application/json' \
                    --data '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}' \
                    "http://$H:47769" 2>/dev/null | grep -q '"result"'; then HOST=$H; break; fi
             done
             echo "host address: $HOST"
+            if [ -z "$HOST" ]; then
+              # fall back to the bds eos API (the runner leg only needs this one)
+              for H in 172.17.0.1 127.0.0.1 $(ip -4 addr show | grep -oP 'inet \K[0-9.]+') $(ip route | awk '/default/{print $3}'); do
+                if curl -s -m 3 "http://$H:8888/v1/chain/health" 2>/dev/null | grep -q '"status"'; then HOST=$H; break; fi
+              done
+              echo "host address (via the eos api): $HOST"
+            fi
             for p in 47769 47781 8888 8082 8545 50051 50053; do
               if (echo > /dev/tcp/$HOST/$p) 2>/dev/null; then echo "  :$p up"; else echo "  :$p down"; fi
             done
