@@ -112,7 +112,7 @@ jobs:
           command: |
             set -x
             systemctl is-active circleci-runner
-            for p in 47768 47769 8888 8082 8545 50051 50053; do
+            for p in 47781 47769 8888 8082 8545 50051 50053; do
               if (echo > /dev/tcp/127.0.0.1/$p) 2>/dev/null; then echo "  :$p up"; else echo "  :$p down"; fi
             done
             curl -s -m 10 http://127.0.0.1:8888/v1/chain/health | head -c 900
@@ -142,26 +142,20 @@ jobs:
     machine: true
     resource_class: nightfury618/idn
     steps:
-      - checkout-token
-      - run:
-          name: install the SCP toolchain
-          command: |
-            set -e
-            cd "$HOME/work/scp"
-            npm ci --no-audit --no-fund
       - run:
           name: artifact preflight
           command: |
             set -e
-            cd "$HOME/work/scp"
+            cd /root/finish/scp
             node preflight.mjs
       - run:
           name: deploy the app + the canonical contracts to the testnet
           command: |
             set -x
-            cd "$HOME/work/scp"
+            cd /root/finish/scp
             if [ -z "${CIRCLE_API_KEY:-}" ]; then
               echo "no CIRCLE_API_KEY in the CircleCI context - skipping the SCP deployment"
+              echo "add it with: circleci context secret set plasma --name CIRCLE_API_KEY --value 'TEST_API_KEY:<id>:<secret>' --org gh/nightfury618"
               exit 0
             fi
             node scp-deploy.mjs --blockchain ETH-SEPOLIA --no-emit
