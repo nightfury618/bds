@@ -92,6 +92,10 @@ func (s *TRONSplitter) Start() {
 	log.Debug("splitter tron: max block in db is %d", maxNumber)
 
 	expectedBlock := maxNumber + 1
+	if maxNumber < 0 {
+		// the genesis block is not in the node's block store, so the stream starts at 1
+		expectedBlock = 1
+	}
 
 	err = s.CheckWorkMode()
 	if err != nil {
@@ -160,6 +164,12 @@ func (s *TRONSplitter) Start() {
 				continue
 			}
 
+			if data.Block.BlockNumber > expectedBlock && !s.databaseIsEmpty() {
+				// the database is empty and the stream starts above the expected block
+				// (the genesis block is not in the node's block store): accept the first
+				// record as the start of the chain
+				expectedBlock = data.Block.BlockNumber
+			}
 			if data.Block.BlockNumber > expectedBlock {
 				//log.Debug("splitter tron: block %d is not expected, is %d, skip", data.Block.BlockNumber, expectedBlock)
 				if sending == false {
@@ -235,6 +245,27 @@ func (s *TRONSplitter) getMaxBlockNumberInDB() (int64, error) {
 	return maxNumber, nil
 }
 
+// blockAlreadyStored reports whether the block number is already in the database
+// (the node pushes every block it commits and the stream can carry a block twice).
+func (s *TRONSplitter) blockAlreadyStored(num int64) bool {
+	db := service.NewDatabase(s.cfg.Engine)
+	blocks := make([]*model.Block, 0)
+	if err := db.Where("block_number = ?", num).Find(&blocks); err != nil {
+		return false
+	}
+	return len(blocks) > 0
+}
+
+// databaseIsEmpty reports whether the block table holds no rows yet.
+func (s *TRONSplitter) databaseIsEmpty() bool {
+	db := service.NewDatabase(s.cfg.Engine)
+	blocks := make([]*model.Block, 0)
+	if err := db.Desc("block_number").Limit(1).Find(&blocks); err != nil {
+		return false
+	}
+	return len(blocks) == 0
+}
+
 func (s *TRONSplitter) CheckReversal(curBlock *TRONBlockData) (error, bool) {
 	// the genesis block (0) has no predecessor - looking for block -1 would make the
 	// splitter spin on it forever
@@ -250,6 +281,12 @@ func (s *TRONSplitter) CheckReversal(curBlock *TRONBlockData) (error, bool) {
 	}
 	if len(preBlock) != 1 {
 		log.Warn("splitter tron: can not find previous block %d", curBlock.Block.BlockNumber-1)
+		// the first block of the stream may have no predecessor in the database (the
+		// genesis block is not in the node's block store) - accept it as the start
+		total := make([]*model.Block, 0)
+		if err := db.Find(&total); err == nil && len(total) == 0 {
+			return nil, false
+		}
 		return errors.New("splitter tron: can not find previous block."), false
 	}
 	if preBlock[0].BlockHash != curBlock.Block.ParentHash {
@@ -986,6 +1023,10 @@ func (s *TRONSplitter) databaseWorker(i int) {
 	for {
 		select {
 		case data := <-s.databaseWorkerChan:
+			if s.blockAlreadyStored(data.Block.BlockNumber) {
+				log.Debug("splitter tron: block %d has been stored", data.Block.BlockNumber)
+				continue
+			}
 		RESAVE:
 			err := s.SaveBlock(data)
 			if err != nil {
@@ -1100,7 +1141,8 @@ func (s *TRONSplitter) ConcurrentGetBlock() error {
 	}
 	var startHeight, ConcurrentHeight int64
 	if len(blocks) == 0 {
-		startHeight = 0
+		// the genesis block is not in the node's block store, the stream starts at 1
+		startHeight = 1
 	} else {
 		startHeight = blocks[0].BlockNumber + 1
 	}
