@@ -131,6 +131,41 @@ jobs:
               -d "{\"block_num_or_id\": \"${HEAD_DEC:-latest}\"}" | head -c 900
             echo
 
+  scp-deploy:
+    # Circle Smart Contract Platform: deploy the app (tronik_PrivNFT) and the canonical
+    # justitia contracts on a Circle-supported TESTNET chain, import them, query them
+    # read-only and open event monitors for the emitted events.
+    #
+    # Needs the CIRCLE_API_KEY context secret (TEST_API_KEY:<id>:<secret>):
+    #   circleci context secret set plasma --name CIRCLE_API_KEY --value 'TEST_API_KEY:...' --org gh/nightfury618
+    # Without it the job runs the artifact preflight and skips the deployment.
+    machine: true
+    resource_class: nightfury618/idn
+    steps:
+      - checkout-token
+      - run:
+          name: install the SCP toolchain
+          command: |
+            set -e
+            cd "$HOME/work/scp"
+            npm ci --no-audit --no-fund
+      - run:
+          name: artifact preflight
+          command: |
+            set -e
+            cd "$HOME/work/scp"
+            node preflight.mjs
+      - run:
+          name: deploy the app + the canonical contracts to the testnet
+          command: |
+            set -x
+            cd "$HOME/work/scp"
+            if [ -z "${CIRCLE_API_KEY:-}" ]; then
+              echo "no CIRCLE_API_KEY in the CircleCI context - skipping the SCP deployment"
+              exit 0
+            fi
+            node scp-deploy.mjs --blockchain ETH-SEPOLIA --no-emit
+
 workflows:
   version: 2
   ci:
@@ -138,3 +173,4 @@ workflows:
       - check
       - rpctest
       - bds-runner
+      - scp-deploy

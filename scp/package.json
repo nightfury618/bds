@@ -1,0 +1,17 @@
+{
+  "name": "justitia-scp-deploy",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Circle Smart Contract Platform deployment of the canonical justitia contract set (JustitiaRight, CrossFundsPool, NftNest)",
+  "scripts": {
+    "validate": "node validate.mjs",
+    "register": "node register-entity-secret.mjs",
+    "deploy": "node scp-deploy.mjs"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "@circle-fin/developer-controlled-wallets": "^10.6.0",
+    "@circle-fin/smart-contract-platform": "^10.6.0"
+  }
+}
