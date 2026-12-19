@@ -97,8 +97,12 @@ jobs:
           command: |
             set -x
             cd /home/circleci/work
+            # the job runs in the runner's container: 127.0.0.1 is the container itself,
+            # the host's justitia node is reached through the docker bridge gateway
+            HOST=$(ip route | awk '/default/{print $3}')
+            echo "host gateway: $HOST"
             # a few cases assert the canonical mainnet genesis balances -> informational
-            pyresttest http://localhost:47768 testcases_tx.yaml 2>&1 | tail -14 || true
+            pyresttest "http://$HOST:47781" testcases_tx.yaml 2>&1 | tail -14 || true
 
   bds-runner:
     # "bds as runner": the off-chain exec target IS this machine. The job drives the local
@@ -112,10 +116,14 @@ jobs:
           command: |
             set -x
             systemctl is-active circleci-runner
+            # the job runs in the runner's container -> the host's services live behind
+            # the docker bridge gateway, not on 127.0.0.1
+            HOST=$(ip route | awk '/default/{print $3}')
+            echo "host gateway: $HOST"
             for p in 47781 47769 8888 8082 8545 50051 50053; do
-              if (echo > /dev/tcp/127.0.0.1/$p) 2>/dev/null; then echo "  :$p up"; else echo "  :$p down"; fi
+              if (echo > /dev/tcp/$HOST/$p) 2>/dev/null; then echo "  :$p up"; else echo "  :$p down"; fi
             done
-            curl -s -m 10 http://127.0.0.1:8888/v1/chain/health | head -c 900
+            curl -s -m 10 "http://$HOST:8888/v1/chain/health" | head -c 900
             echo
       - run:
           name: hand one block batch to the runner
@@ -126,7 +134,7 @@ jobs:
               http://127.0.0.1:47768 | sed -n 's/.*"result" *: *"\\([^"]*\\)".*/\\1/p')
             HEAD_DEC=$(printf '%d' "$HEAD")
             echo "head=$HEAD ($HEAD_DEC)"
-            curl -s -m 30 -X POST http://127.0.0.1:8888/v1/chain/send_block \
+            curl -s -m 30 -X POST "http://$HOST:8888/v1/chain/send_block" \
               -H 'Content-Type: application/json' \
               -d "{\"block_num_or_id\": \"${HEAD_DEC:-latest}\"}" | head -c 900
             echo
@@ -146,13 +154,13 @@ jobs:
           name: artifact preflight
           command: |
             set -e
-            cd /root/finish/scp
+            cd /opt/scp
             node preflight.mjs
       - run:
           name: deploy the app + the canonical contracts to the testnet
           command: |
             set -x
-            cd /root/finish/scp
+            cd /opt/scp
             if [ -z "${CIRCLE_API_KEY:-}" ]; then
               echo "no CIRCLE_API_KEY in the CircleCI context - skipping the SCP deployment"
               echo "add it with: circleci context secret set plasma --name CIRCLE_API_KEY --value 'TEST_API_KEY:<id>:<secret>' --org gh/nightfury618"
