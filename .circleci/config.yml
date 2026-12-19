@@ -99,8 +99,15 @@ jobs:
             cd /home/circleci/work
             # the job runs in the runner's container: 127.0.0.1 is the container itself,
             # the host's justitia node is reached through the docker bridge gateway
-            HOST=$(ip route | awk '/default/{print $3}')
-            echo "host gateway: $HOST"
+            # find the host: the job's container reaches the host through the docker
+            # bridge gateway, but the topology differs per runner -> probe instead of guessing
+            HOST=""
+            for H in 172.17.0.1 127.0.0.1 $(ip route | awk '/default/{print $3}'); do
+              if curl -s -m 3 -X POST -H 'Content-Type: application/json' \
+                   --data '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}' \
+                   "http://$H:47769" 2>/dev/null | grep -q '"result"'; then HOST=$H; break; fi
+            done
+            echo "host address: $HOST"
             # a few cases assert the canonical mainnet genesis balances -> informational
             pyresttest "http://$HOST:47769" testcases_tx.yaml 2>&1 | tail -14 || true
 
@@ -118,8 +125,15 @@ jobs:
             systemctl is-active circleci-runner
             # the job runs in the runner's container -> the host's services live behind
             # the docker bridge gateway, not on 127.0.0.1
-            HOST=$(ip route | awk '/default/{print $3}')
-            echo "host gateway: $HOST"
+            # find the host: the job's container reaches the host through the docker
+            # bridge gateway, but the topology differs per runner -> probe instead of guessing
+            HOST=""
+            for H in 172.17.0.1 127.0.0.1 $(ip route | awk '/default/{print $3}'); do
+              if curl -s -m 3 -X POST -H 'Content-Type: application/json' \
+                   --data '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}' \
+                   "http://$H:47769" 2>/dev/null | grep -q '"result"'; then HOST=$H; break; fi
+            done
+            echo "host address: $HOST"
             for p in 47769 47781 8888 8082 8545 50051 50053; do
               if (echo > /dev/tcp/$HOST/$p) 2>/dev/null; then echo "  :$p up"; else echo "  :$p down"; fi
             done
