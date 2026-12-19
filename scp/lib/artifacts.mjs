@@ -1,8 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 
-const CANON = "/root/finish/canon-build";
-const NFT = "/root/finish/nft-build";
+// the artifact roots are configurable so the toolchain also runs from a readable
+// location (the CI job runs as a non-root user and cannot read /root)
+const CANON = process.env.SCP_CANON_DIR || "/root/finish/canon-build";
+const NFT = process.env.SCP_NFT_DIR || "/root/finish/nft-build";
 
 export const CANONICAL_ARTIFACTS = [
   {
@@ -34,7 +36,7 @@ export const CANONICAL_ARTIFACTS = [
 
 
 // the app itself: tronik_PrivNFT (hardhat artifacts)
-const PRIVNFT = "/root/web3/tronik_PrivNFT/artifacts/contracts";
+const PRIVNFT = process.env.SCP_PRIVNFT_DIR || "/root/web3/tronik_PrivNFT/artifacts/contracts";
 
 export const APP_ARTIFACTS = [
   {

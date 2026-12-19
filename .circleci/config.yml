@@ -155,12 +155,18 @@ jobs:
           command: |
             set -e
             cd /opt/scp
+            export SCP_CANON_DIR=/opt/scp/artifacts/canon-build
+            export SCP_NFT_DIR=/opt/scp/artifacts/nft-build
+            export SCP_PRIVNFT_DIR=/opt/scp/artifacts/privnft/contracts
             node preflight.mjs
       - run:
           name: deploy the app + the canonical contracts to the testnet
           command: |
             set -x
             cd /opt/scp
+            export SCP_CANON_DIR=/opt/scp/artifacts/canon-build
+            export SCP_NFT_DIR=/opt/scp/artifacts/nft-build
+            export SCP_PRIVNFT_DIR=/opt/scp/artifacts/privnft/contracts
             if [ -z "${CIRCLE_API_KEY:-}" ]; then
               echo "no CIRCLE_API_KEY in the CircleCI context - skipping the SCP deployment"
               echo "add it with: circleci context secret set plasma --name CIRCLE_API_KEY --value 'TEST_API_KEY:<id>:<secret>' --org gh/nightfury618"
