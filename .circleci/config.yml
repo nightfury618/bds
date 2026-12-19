@@ -165,9 +165,24 @@ jobs:
           name: hand one block batch to the runner
           command: |
             set -x
+            # each step is its own shell -> discover the host here as well
+            HOST=""
+            for H in 172.17.0.1 127.0.0.1 $(ip -4 addr show | grep -oP 'inet \K[0-9.]+') $(ip route | awk '/default/{print $3}'); do
+              OUT=$(curl -s -m 3 -X POST -H 'Content-Type: application/json' \
+                     --data '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}' \
+                     "http://$H:47769" 2>/dev/null || true)
+              case "$OUT" in *'"result"'*) HOST=$H; break;; esac
+            done
+            if [ -z "$HOST" ]; then
+              for H in 172.17.0.1 127.0.0.1 $(ip -4 addr show | grep -oP 'inet \K[0-9.]+') $(ip route | awk '/default/{print $3}'); do
+                OUT=$(curl -s -m 3 "http://$H:8888/v1/chain/health" 2>/dev/null || true)
+                case "$OUT" in *'"status"'*) HOST=$H; break;; esac
+              done
+            fi
+            echo "host address: $HOST"
             HEAD=$(curl -s -m 10 -X POST -H 'Content-Type: application/json' \
               --data '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}' \
-              http://127.0.0.1:47768 | sed -n 's/.*"result" *: *"\\([^"]*\\)".*/\\1/p')
+              "http://$HOST:47769" | sed -n 's/.*"result" *: *"\([^"]*\)".*/\1/p')
             HEAD_DEC=$(printf '%d' "$HEAD")
             echo "head=$HEAD ($HEAD_DEC)"
             curl -s -m 30 -X POST "http://$HOST:8888/v1/chain/send_block" \
