@@ -236,7 +236,9 @@ func (s *TRONSplitter) getMaxBlockNumberInDB() (int64, error) {
 }
 
 func (s *TRONSplitter) CheckReversal(curBlock *TRONBlockData) (error, bool) {
-	if curBlock.Block.BlockNumber == 1 {
+	// the genesis block (0) has no predecessor - looking for block -1 would make the
+	// splitter spin on it forever
+	if curBlock.Block.BlockNumber <= 1 {
 		return nil, false
 	}
 	db := service.NewDatabase(s.cfg.Engine)
@@ -264,7 +266,7 @@ func (s *TRONSplitter) CheckReversal(curBlock *TRONBlockData) (error, bool) {
 }
 
 func (s *TRONSplitter) CheckBlock(curBlock *TRONBlockData) bool {
-	if curBlock.Block.BlockNumber == 1 {
+	if curBlock.Block.BlockNumber <= 1 {
 		return true
 	}
 	db := service.NewDatabase(s.cfg.Engine)

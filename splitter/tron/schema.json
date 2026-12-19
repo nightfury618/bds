@@ -1,2 +1,75 @@
 {
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "#/splitter/tron/schema.json",
+  "title": "The bds-tron block record schema",
+  "description": "The record the bds-tron node pushes to the kafka endpoint (Util.printBlockKafka) and the splitter/tron/method.go consumes: block_id, block_number, timestamp, parent_hash, transaction_root, witness_address, witness_signature, size and the protobuf-JSON transactions.",
+  "type": "object",
+  "required": [
+    "block_id",
+    "block_number",
+    "timestamp",
+    "parent_hash",
+    "transaction_root",
+    "witness_address",
+    "witness_signature",
+    "size"
+  ],
+  "properties": {
+    "block_id": {
+      "$id": "#/properties/block_id",
+      "type": "string",
+      "title": "The Block_id Schema",
+      "pattern": "^(.*)$"
+    },
+    "block_number": {
+      "$id": "#/properties/block_number",
+      "type": "integer",
+      "title": "The Block_number Schema",
+      "minimum": 0
+    },
+    "timestamp": {
+      "$id": "#/properties/timestamp",
+      "type": "integer",
+      "title": "The Timestamp Schema",
+      "minimum": 0
+    },
+    "parent_hash": {
+      "$id": "#/properties/parent_hash",
+      "type": "string",
+      "title": "The Parent_hash Schema",
+      "pattern": "^(.*)$"
+    },
+    "transaction_root": {
+      "$id": "#/properties/transaction_root",
+      "type": "string",
+      "title": "The Transaction_root Schema",
+      "pattern": "^(.*)$"
+    },
+    "witness_address": {
+      "$id": "#/properties/witness_address",
+      "type": "string",
+      "title": "The Witness_address Schema",
+      "pattern": "^(.*)$"
+    },
+    "witness_signature": {
+      "$id": "#/properties/witness_signature",
+      "type": "string",
+      "title": "The Witness_signature Schema",
+      "pattern": "^(.*)$"
+    },
+    "size": {
+      "$id": "#/properties/size",
+      "type": "integer",
+      "title": "The Size Schema",
+      "minimum": 0
+    },
+    "transactions": {
+      "$id": "#/properties/transactions",
+      "type": "array",
+      "title": "The Transactions Schema",
+      "items": {
+        "type": "object"
+      }
+    }
+  }
 }

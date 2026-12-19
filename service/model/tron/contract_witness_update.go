@@ -5,7 +5,7 @@ type WitnessUpdateContract struct {
 	TransactionHash string `xorm:"transaction_hash char(64) notnull index"`
 	BlockNumber     int64  `xorm:"block_number int index"`
 	Timestamp       int64  `xorm:"timestamp int notnull index"`
-	OwnerAddress    string `xorm:"owner_address char(64) notnull"`
+	OwnerAddress    string `xorm:"owner_address varchar(1024) notnull"`
 	UpdateUrl       string `xorm:"update_url varchar(1024) notnull"`
 }
 

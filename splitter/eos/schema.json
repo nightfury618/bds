@@ -165,9 +165,9 @@
               { "type": "object"}
             ],
             "title": "The Trx Schema",
-//            "examples": [
-//              "c7146fcc33045225d73874911c92a61c232cbab2f0f544ab8693bc4707044737"
-//            ],
+            "examples": [
+              "c7146fcc33045225d73874911c92a61c232cbab2f0f544ab8693bc4707044737"
+            ],
             "pattern": "^(.*)$"
           }
         }

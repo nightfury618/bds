@@ -7,7 +7,7 @@ type Block struct {
 	ParentHash       string `xorm:"previous char(64) notnull"`
 	Timestamp        int64  `xorm:"timestamp int notnull index"`
 	WitnessSignature string `xorm:"witness_signature varchar(1024) notnull"`
-	WitnessAddress   string `xorm:"witness_address char(64)"`
+	WitnessAddress   string `xorm:"witness_address varchar(1024)"`
 	TransactionRoot  string `xorm:"transaction_root char(64) notnull"`
 	Size             int64  `xorm:"size int notnull"`
 }

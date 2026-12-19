@@ -6,7 +6,7 @@ type AssetIssueContract struct {
 	BlockNumber             int64  `xorm:"block_number int index"`
 	Timestamp               int64  `xorm:"timestamp int notnull index"`
 	AssetID                 string `xorm:"asset_id varchar(64)"`
-	OwnerAddress            string `xorm:"owner_address char(64) notnull"`
+	OwnerAddress            string `xorm:"owner_address varchar(1024) notnull"`
 	Name                    string `xorm:"name varchar(1024) notnull"`
 	Abbr                    string `xorm:"abbr varchar(1024) notnull"`
 	Description             string `xorm:"description varchar(1024) notnull"`

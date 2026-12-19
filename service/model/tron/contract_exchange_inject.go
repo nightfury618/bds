@@ -5,7 +5,7 @@ type ExchangeInjectContract struct {
 	TransactionHash string `xorm:"transaction_hash char(64) notnull index"`
 	BlockNumber     int64  `xorm:"block_number int index"`
 	Timestamp       int64  `xorm:"timestamp int notnull index"`
-	OwnerAddress    string `xorm:"owner_address char(64) notnull"`
+	OwnerAddress    string `xorm:"owner_address varchar(1024) notnull"`
 	TokenID         string `xorm:"token_id varchar(512)"`
 	ExchangeID      int64  `xorm:"exchange_id int"`
 	Quant           int64  `xorm:"quant bigint"`
